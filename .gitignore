@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env*
+!.env.example
+Kukkaro*.html
+.DS_Store
+*.log
+coverage/
+*.pem
+*.key
+*.sqlite*
+*.db
+*.zip

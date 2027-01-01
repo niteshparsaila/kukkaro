@@ -1,0 +1,30 @@
+{
+  "name": "kukkaro",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch server/index.mjs --dev",
+    "build": "next build --webpack",
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.14"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "6.0.2",
+    "@fontsource-variable/fredoka": "6.0.1",
+    "@fontsource-variable/plus-jakarta-sans": "6.0.2",
+    "express": "5.3.0",
+    "lucide-react": "1.98.0",
+    "mongoose": "9.14.2",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3"
+  }
+}
