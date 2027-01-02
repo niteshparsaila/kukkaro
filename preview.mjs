@@ -3,7 +3,7 @@ import { writeFile, readFile } from 'node:fs/promises';
 const { outputFiles } = await build({
   stdin: {
     contents:
-      "import {createRoot} from 'react-dom/client';import Kukkaro from './components/Kukkaro';import './app/style.css';createRoot(document.getElementById('app')).render(<Kukkaro/>);",
+      "import {createRoot} from 'react-dom/client';import Kukkaro from './components/Kukkaro';import './app/style.css';createRoot(document.getElementById('app')).render(<Kukkaro standalone/>);",
     resolveDir: process.cwd(),
     loader: 'jsx',
   },
@@ -23,7 +23,7 @@ const licenses = await Promise.all(
 );
 await writeFile(
   process.argv[2] || 'Kukkaro.html',
-  '<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kukkaro | Phase 1</title><style>' +
+  '<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Kukkaro | Phase 2 · Delight</title><style>' +
     content('.css') +
     '</style></head><body><div id="app"></div><script>' +
     content('.js').replaceAll('</script', '<\\/script') +

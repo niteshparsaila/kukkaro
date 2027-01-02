@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   MapPin,
   ChevronDown,
@@ -18,7 +18,8 @@ import {
   BookOpen,
   Settings2,
 } from 'lucide-react';
-import { cuisines, catalogue, services } from '../shared/catalogue.mjs';
+import { services } from '../shared/catalogue.mjs';
+import { visitLimits, quoteInput, quote } from '../shared/planner.mjs';
 import { policy, rupees } from '../shared/policy.mjs';
 import { Logo, Action, CuisinePicker, Modal, Person, toggle } from './ui';
 import { Occasions, MenuStep, Details, Review, SignIn, Visit } from './booking';
@@ -35,7 +36,7 @@ const heading = [
 const intro = [
   'Pick one or more cuisines for your meal.',
   'Choose a category for your meal.',
-  'Start with a food preference, then choose your dishes.',
+  'Choose a food preference, then pick a pack or build your own menu.',
   'Tell your cook about the visit and your kitchen.',
   'Check your choices and preview how you’ll pay.',
 ];
@@ -53,11 +54,13 @@ function fresh() {
     when: 'Now',
     date: '',
     time: '',
-    burners: 2,
+    pack: null,
+    gasBurners: policy.cooktop.defaultGas,
+    inductionZones: policy.cooktop.defaultInduction,
     oven: false,
     cooker: false,
     mixer: false,
-    prepared: false,
+    prepared: [],
     allergies: '',
     spice: 'Medium',
     method: 'Cash',
@@ -94,10 +97,17 @@ function Progress({ step, go }) {
     </nav>
   );
 }
-function BookingAside({ d, step, go, select, next, user, open, city }) {
+function BookingAside({ d, step, go, select, next, user, open, city, checking }) {
   const tier = policy.tiers[d.tier];
   const start = step < 2;
-  const caption = step === 4 ? 'Preview booking' : 'Continue';
+  const fit = visitLimits(d);
+  const caption = checking
+    ? 'Checking…'
+    : step === 4
+      ? 'Preview booking'
+      : (step === 2 || (step === 3 && d.pack)) && !fit.ok
+        ? 'Edit visit'
+        : 'Continue';
   const count = d.cuisines.length;
   const price = (
     <div className="row apart price">
@@ -176,9 +186,28 @@ function BookingAside({ d, step, go, select, next, user, open, city }) {
                     <b>{tier.hours} hr</b>
                   </div>
                   <div className="row apart">
-                    <span>Menu items</span>
-                    <b>{d.items.length}</b>
+                    <span>Counted dishes</span>
+                    <b>
+                      {fit.dishes} / {fit.cap}
+                    </b>
                   </div>
+                  <div className="row apart">
+                    <span>Cooking estimate</span>
+                    <b>{d.pack && !fit.ok ? 'Check setup' : fit.minutes + ' min'}</b>
+                  </div>
+                  {d.pack && (
+                    <div className="packSummary">
+                      <strong>{policy.delight.name}</strong>
+                      <p>{d.items.map((x) => x.name).join(' · ')}</p>
+                    </div>
+                  )}
+                  {step === 2 && !fit.ok && !d.pack && (
+                    <div className="notice">
+                      {fit.upgrade
+                        ? 'Allow at least ' + fit.upgrade.hours + ' hr for this menu.'
+                        : 'Remove dishes to fit this visit.'}
+                    </div>
+                  )}
                 </>
               )}
               {step > 2 && (
@@ -190,7 +219,11 @@ function BookingAside({ d, step, go, select, next, user, open, city }) {
             </div>
           )}
           {price}
-          {(step !== 3 || user) && <Action onClick={next}>{caption}</Action>}
+          {(step !== 3 || user) && (
+            <Action disabled={checking} onClick={next}>
+              {caption}
+            </Action>
+          )}
         </div>
         <div className="trust row">
           <ShieldCheck size={17} /> ID &amp; background verified cooks
@@ -204,13 +237,17 @@ function BookingAside({ d, step, go, select, next, user, open, city }) {
             <small>/ {start ? policy.tiers[0].hours : tier.hours} hr</small>
           </strong>
         </button>
-        {(step !== 3 || user) && <Action onClick={next}>{caption}</Action>}
+        {(step !== 3 || user) && (
+          <Action disabled={checking} onClick={next}>
+            {caption}
+          </Action>
+        )}
       </div>
     </>
   );
 }
 
-export default function Kukkaro() {
+export default function Kukkaro({ standalone = false }) {
   const [d, setD] = useState(fresh),
     [step, setStep] = useState(0),
     [role, setRole] = useState('Customer');
@@ -219,6 +256,15 @@ export default function Kukkaro() {
     [user, login] = useState(false),
     [error, warn] = useState('');
   const [visit, setVisit] = useState(null);
+  const [checked, setChecked] = useState(null),
+    [checking, setChecking] = useState(false);
+  const request = useRef(null);
+  const cancelCheck = () => {
+    request.current?.abort();
+    request.current = null;
+    setChecking(false);
+  };
+  const fit = visitLimits(d);
   useEffect(() => {
     if (!error) return;
     const timer = setTimeout(() => warn(''), 4000);
@@ -227,22 +273,34 @@ export default function Kukkaro() {
   const close = () => open('');
   const patch = (changes) => {
     warn('');
-    setD((prev) => ({ ...prev, ...changes }));
+    cancelCheck();
+    setD((prev) => {
+      const updated = { ...prev, ...changes };
+      if (
+        prev.people !== updated.people ||
+        prev.address !== updated.address ||
+        prev.pin !== updated.pin
+      )
+        updated.prepared = [];
+      else if (changes.items)
+        updated.prepared = prev.prepared.filter((id) => changes.items.some((x) => x.id === id));
+      return updated;
+    });
   };
   const go = (n) => {
+    cancelCheck();
     close();
     warn('');
     setStep(n);
     window.scrollTo(0, 0);
   };
-  const choose = (cs) =>
-    patch({
-      cuisines: cs,
-      items: d.items.filter(({ key }) =>
-        catalogue.find((dish) => dish.key === key)?.cuisines.some((c) => cs.includes(c)),
-      ),
-    });
+  const choose = (cs) => {
+    if (d.pack && !cs.includes(policy.delight.cuisine))
+      return patch({ cuisines: cs, pack: null, items: [] });
+    patch({ cuisines: cs, items: d.items.filter((x) => x.cuisines.some((c) => cs.includes(c))) });
+  };
   const switchRole = (name) => {
+    cancelCheck();
     setRole(name);
     close();
     window.scrollTo(0, 0);
@@ -251,17 +309,62 @@ export default function Kukkaro() {
     setD(fresh());
     go(0);
   };
-  const next = () => {
+  const next = async () => {
     if (step === 0 && !d.cuisines.length) return warn('Pick at least one cuisine to continue.');
     if (step === 1 && !d.occasion) return warn('Choose an occasion to continue.');
     if (step === 2 && !d.diet) return warn('Choose Veg or Non-veg to continue.');
+    if ((step === 2 || (step === 3 && d.pack && user)) && !fit.ok) return open('Adjust your visit');
     if (step === 2 && !d.items.length) return warn('Add a dish to your menu to continue.');
-    if (step === 3) {
+    if (step === 3 || step === 4) {
       if (!user) return open('Sign in');
-      if (!d.address.trim() || !/^\d{6}$/.test(d.pin))
-        return warn('Enter a street address and a six-digit PIN code.');
-      if (d.when === 'Later' && (!d.date || !d.time))
-        return warn('Select a date and time for your visit.');
+      if (!d.address.trim() || !/^[1-9]\d{5}$/.test(d.pin)) {
+        if (step === 4) go(3);
+        return warn('Enter a street address and a valid six-digit PIN code.');
+      }
+      const body = quoteInput(d);
+      const local = quote(body);
+      if (!local.ok) {
+        if (step === 4) go(3);
+        if (local.errors[0].startsWith('Confirm'))
+          document.getElementById('prep')?.scrollIntoView({ block: 'center' });
+        return warn(local.errors[0]);
+      }
+      if (step === 3) {
+        if (request.current) return;
+        const live = !standalone;
+        let result = local;
+        if (live) {
+          const controller = new AbortController();
+          request.current = controller;
+          setChecking(true);
+          const timeout = setTimeout(() => controller.abort(), 10000);
+          try {
+            const res = await fetch('/api/quote', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+              signal: controller.signal,
+            });
+            result = await res.json();
+            if (request.current !== controller) return;
+            if (!res.ok || !result.ok) return warn(result.errors?.[0] || 'Please check your menu.');
+            if (
+              result.price?.totalINR !== local.price.totalINR ||
+              result.price?.policyVersion !== policy.version
+            )
+              return warn('Prices have changed. Refresh to get the latest rates.');
+          } catch {
+            if (request.current === controller)
+              warn('Could not verify the price. Check your connection and retry.');
+            return;
+          } finally {
+            clearTimeout(timeout);
+            if (request.current === controller) cancelCheck();
+          }
+        }
+        setChecked({ result, live });
+        return go(4);
+      }
     }
     if (step === 4) {
       setVisit({ ...d, city });
@@ -341,9 +444,19 @@ export default function Kukkaro() {
             {step === 1 && <Occasions d={d} patch={patch} />}
             {step === 2 && <MenuStep d={d} patch={patch} open={open} />}
             {step === 3 && (
-              <Details d={d} patch={patch} city={city} open={open} user={user} login={login} />
+              <Details
+                d={d}
+                patch={patch}
+                go={go}
+                city={city}
+                open={open}
+                user={user}
+                login={login}
+              />
             )}
-            {step === 4 && <Review d={d} patch={patch} city={city} go={go} open={open} />}
+            {step === 4 && (
+              <Review {...checked} d={d} patch={patch} city={city} go={go} open={open} />
+            )}
             {step === 0 && (
               <button className="how" onClick={() => open('How it works')}>
                 <BookOpen size={18} />
@@ -352,7 +465,7 @@ export default function Kukkaro() {
               </button>
             )}
           </section>
-          <BookingAside {...{ d, step, go, select: choose, next, user, open, city }} />
+          <BookingAside {...{ d, step, go, select: choose, next, user, open, city, checking }} />
         </div>
         {error && (
           <div role="alert" className="error" onClick={() => warn('')}>
@@ -391,7 +504,7 @@ export default function Kukkaro() {
       <footer className="wrap">
         <div className="row">
           <Settings2 size={16} />
-          Phase 1 preview
+          Phase 2 · Delight
         </div>
         {rolePicker}
         <span>Sample data only</span>
@@ -412,7 +525,10 @@ export default function Kukkaro() {
                 <button
                   key={c}
                   onClick={() => {
-                    patch({ address: '', pin: '' });
+                    if (c !== city) {
+                      patch({ address: '', pin: '', prepared: [] });
+                      if (step === 4) go(3);
+                    }
                     setCity(c);
                     close();
                   }}
@@ -441,6 +557,7 @@ export default function Kukkaro() {
                 className="outline"
                 onClick={() => {
                   login(false);
+                  if (step === 4) go(3);
                   close();
                 }}
               >
@@ -498,6 +615,37 @@ export default function Kukkaro() {
               <Action onClick={() => open('Prices & limits')}>See visit prices</Action>
             </div>
           )}
+          {modal === 'Adjust your visit' && (
+            <div className="stack">
+              <p>{fit.errors.join(' ')}</p>
+              {fit.upgrade && (
+                <Action
+                  arrow={false}
+                  onClick={() => {
+                    patch({ pack: null, tier: policy.tiers.indexOf(fit.upgrade) });
+                    close();
+                  }}
+                >
+                  {d.pack ? 'Use regular menu · ' : 'Switch to '}
+                  {fit.upgrade.hours} hr · {rupees(fit.upgrade.rupees)}
+                </Action>
+              )}
+              <button
+                className="outline"
+                onClick={() => {
+                  close();
+                  if (d.pack && step !== 2) go(2);
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById(d.pack ? 'delight' : 'my-menu')
+                      ?.scrollIntoView({ block: 'start' }),
+                  );
+                }}
+              >
+                {d.pack ? 'Edit pack' : 'Edit dishes'}
+              </button>
+            </div>
+          )}
           {modal === 'Prices & limits' && (
             <div className="stack">
               {policy.tiers.map((t) => (
@@ -519,7 +667,10 @@ export default function Kukkaro() {
                 minutes with your approval. You supply ingredients.
               </p>
               <div className="notice">
-                Preview only. Time estimates and limits are not yet enforced.
+                Regular menus add each dish’s cooking time, including exempt items. The Delight pack
+                allows rice and the main to cook together on two gas or induction zones. Biryani and
+                Rajma Chawal count as mains. Times are estimates for your group. Arrange any advance
+                prep before the cook arrives.
               </div>
             </div>
           )}

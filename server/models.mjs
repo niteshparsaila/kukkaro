@@ -48,22 +48,29 @@ const windowFields = {
   },
 };
 const kitchen = embedded({
-  burners: integer(),
+  gasBurners: integer(),
+  inductionZones: integer(),
   oven: Boolean,
   pressureCooker: Boolean,
   mixer: Boolean,
 });
 const amount = embedded({
   name: required,
-  quantity: { type: Number, min: 0, required: true },
+  quantity: { type: Number, min: Number.MIN_VALUE, required: true },
   unit: required,
   notes: String,
 });
-const prep = embedded({ kind: choice(policy.advancePrep), minutes: Number, instructions: String });
+const prep = embedded({
+  kind: choice(policy.advancePrep),
+  minutes: integer(1),
+  instructions: required,
+});
 const diet = ['veg', 'nonveg'];
 const variant = embedded({
   diet: choice(diet),
-  minutes: { type: Number, min: 1 },
+  minutes: { type: Number, min: 1, validate: Number.isInteger },
+  batchMinutes: integer(),
+  utensils: [String],
   ingredients: [amount],
   equipment: [{ type: String, enum: equipment }],
   prep: [prep],
@@ -138,7 +145,8 @@ export const Dish = make(
         if (
           v.diet === 'veg' &&
           (/kimchi/i.test(this.name) || v.ingredients.some((i) => /kimchi/i.test(i.name))) &&
-          !v.fishFreeKimchi
+          (!v.fishFreeKimchi ||
+            v.ingredients.some((i) => /kimchi/i.test(i.name) && !/fish-free/i.test(i.name)))
         )
           this.invalidate('variants', 'Vegetarian kimchi must be fish-free.');
       }
@@ -181,8 +189,9 @@ export const Booking = make(
     cuisines: many(cuisines),
     occasion: choice(occasions),
     diet: choice(diet),
-    people: integer(1),
+    people: { ...integer(policy.minPeople), max: Math.max(...policy.tiers.map((t) => t.people)) },
     menu: [item],
+    pack: { type: String, enum: [policy.delight.id] },
     kitchen,
     address: { type: address, select: false },
     schedule: choice(['now', 'later']),
@@ -191,7 +200,7 @@ export const Booking = make(
     timeZone: { type: String, default: policy.timeZone },
     allergyNotes: hidden,
     spice: String,
-    prepConfirmed: [embedded({ dish: ref('Dish'), at: Date })],
+    prepConfirmed: [embedded({ dish: ref('Dish'), diet: choice(diet), at: Date })],
     quote,
     hygieneChecks: [embedded({ name: required, checkedAt: Date })],
     startedAt: Date,

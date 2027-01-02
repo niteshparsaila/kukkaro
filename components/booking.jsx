@@ -7,16 +7,15 @@ import {
   CakeSlice,
   GlassWater,
   CalendarHeart,
-  Minus,
-  Plus,
-  Search,
   Pencil,
   Star,
   Send,
   MapPin,
 } from 'lucide-react';
 import { policy, rupees } from '../shared/policy.mjs';
-import { catalogue, occasions, services } from '../shared/catalogue.mjs';
+import { CookingZones, PackFit, kitchenLabel, Timing } from './Delight';
+import { missingEquipment, scheduleChecks, timeLabel } from '../shared/planner.mjs';
+import { occasions, services } from '../shared/catalogue.mjs';
 import { Action, CheckRow, Chips, Field, Person, Modal, toggle } from './ui';
 
 const iconList = [Sun, CalendarHeart, Sparkles, CakeSlice, PartyPopper, GlassWater];
@@ -43,201 +42,7 @@ export function Occasions({ d, patch }) {
     </div>
   );
 }
-function Counter({ value, set, min = 1 }) {
-  return (
-    <div className="counter">
-      <button disabled={value <= min} aria-label="Decrease" onClick={() => set(value - 1)}>
-        <Minus size={17} />
-      </button>
-      <strong>{value}</strong>
-      <button aria-label="Increase" onClick={() => set(value + 1)}>
-        <Plus size={17} />
-      </button>
-    </div>
-  );
-}
-export function MenuStep({ d, patch, open }) {
-  const [search, setSearch] = useState(''),
-    [filter, setFilter] = useState('All dishes');
-  const samples = {
-    'North Indian': [
-      ['paneer-butter-masala', 'roti'],
-      ['butter-chicken', 'roti'],
-    ],
-    'South Indian': [
-      ['upma', 'chutney'],
-      ['chettinad-chicken', 'steamed-rice'],
-    ],
-    Chinese: [
-      ['hakka-noodles', 'crispy-corn'],
-      ['chilli-chicken', 'steamed-rice'],
-    ],
-    Korean: [
-      ['kimbap', 'korean-corn-cheese'],
-      ['korean-fried-chicken', 'steamed-rice'],
-    ],
-    Nepalese: [
-      ['momo', 'chutney'],
-      ['choila', 'steamed-rice'],
-    ],
-  };
-  const choices = catalogue
-    .filter((x) => x.cuisines.some((c) => d.cuisines.includes(c)))
-    .flatMap((x) =>
-      x.variants
-        .filter((v) => v.diet === 'veg' || d.diet === 'Non-veg')
-        .map((v) => ({
-          id: x.key + '.' + v.diet,
-          key: x.key,
-          diet: v.diet,
-          name:
-            x.name + (x.variants.length > 1 ? (v.diet === 'veg' ? ' (veg)' : ' (non-veg)') : ''),
-          aliases: x.aliases,
-          cuisines: x.cuisines,
-          common: x.common,
-          prep: v.prep.length > 0,
-        })),
-    );
-  const shown = choices.filter(
-    (x) =>
-      (filter === 'All dishes' || (filter === 'Sides' ? x.common : x.cuisines.includes(filter))) &&
-      [x.name, ...x.aliases].join(' ').toLowerCase().includes(search.toLowerCase()),
-  );
-  const sample =
-    samples[d.cuisines[0]]?.[d.diet === 'Veg' ? 0 : 1]
-      .map((key) => choices.find((x) => x.key === key))
-      .filter(Boolean) || [];
-  function pick(item) {
-    patch({
-      items: d.items.some((x) => x.id === item.id)
-        ? d.items.filter((x) => x.id !== item.id)
-        : [...d.items, item],
-      prepared: false,
-    });
-  }
-  return (
-    <div className="stack">
-      <div className="two">
-        {['Veg', 'Non-veg'].map((label) => (
-          <button
-            key={label}
-            className="diet"
-            aria-pressed={d.diet === label}
-            onClick={() =>
-              patch({
-                diet: label,
-                items: d.items.filter((x) => label === 'Non-veg' || x.diet === 'veg'),
-                prepared: false,
-              })
-            }
-          >
-            <span className={'mark ' + (label === 'Veg' ? '' : 'meat')} />
-            {label}
-          </button>
-        ))}
-      </div>
-      {d.diet && (
-        <>
-          <div className="row apart">
-            <h3>How many people?</h3>
-            <Counter value={d.people} set={(people) => patch({ people })} />
-          </div>
-          <div className="row apart">
-            <h3>Cooking duration</h3>
-            <button className="link" onClick={() => open('Prices & limits')}>
-              View limits
-            </button>
-          </div>
-          <div className="tiers">
-            {policy.tiers.map((t, i) => (
-              <button aria-pressed={i === d.tier} key={t.hours} onClick={() => patch({ tier: i })}>
-                <b>{t.hours} hr</b>
-                {rupees(t.rupees)}
-              </button>
-            ))}
-          </div>
-          <div className="notice">
-            Menu preview · Up to {policy.tiers[d.tier].people} people and{' '}
-            {policy.tiers[d.tier].dishes} counted dishes for this tier. Prep and timing checks will
-            come in Phase 2.
-          </div>
-          <details className="panel">
-            <summary>Sample menu for {d.occasion}</summary>
-            <div className="stack">
-              <p>{sample.map((x) => x.name).join(' + ')}</p>
-              <p className="small">
-                Layout example for {d.cuisines[0]}. Suggestions tailored to group size and time come
-                in Phase 2.
-              </p>
-              <button
-                className="outline self"
-                onClick={() =>
-                  patch({
-                    items: [
-                      ...d.items,
-                      ...sample.filter((x) => !d.items.some((a) => a.id === x.id)),
-                    ],
-                    prepared: false,
-                  })
-                }
-              >
-                Add sample dishes
-              </button>
-            </div>
-          </details>
-          <div className="row apart">
-            <h3>Your dishes ({d.items.length})</h3>
-            {d.items.length > 0 && (
-              <button className="link" onClick={() => patch({ items: [], prepared: false })}>
-                Clear
-              </button>
-            )}
-          </div>
-          {d.items.length > 0 && (
-            <div className="tags">
-              {d.items.map((x) => (
-                <button key={x.id} onClick={() => pick(x)}>
-                  {x.name} ×
-                </button>
-              ))}
-            </div>
-          )}
-          <label className="search">
-            <Search size={19} />
-            <input
-              type="search"
-              aria-label="Search dishes"
-              placeholder="Search dishes"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <Chips
-            values={['All dishes', ...d.cuisines, 'Sides']}
-            value={filter}
-            change={setFilter}
-          />
-          <div className="dishgrid">
-            {shown.map((x) => {
-              const selected = d.items.some((i) => i.id === x.id);
-              return (
-                <button className="dish" aria-pressed={selected} key={x.id} onClick={() => pick(x)}>
-                  <span className={'mark ' + (x.diet === 'veg' ? '' : 'meat')} />
-                  <span>
-                    {x.name}
-                    {x.prep && <small>Advance prep</small>}
-                  </span>
-                  {selected ? <Check size={17} /> : <Plus size={17} />}
-                </button>
-              );
-            })}
-          </div>
-          {!shown.length && <p>No dishes found. Try a different filter or spelling.</p>}
-        </>
-      )}
-    </div>
-  );
-}
+export { MenuStep } from './MenuStep';
 export function SignIn({ done }) {
   const [phone, setPhone] = useState(''),
     [otp, setOtp] = useState(''),
@@ -290,7 +95,7 @@ export function SignIn({ done }) {
     </div>
   );
 }
-export function Details({ d, patch, city, open, user, login }) {
+export function Details({ d, patch, city, open, user, login, go }) {
   if (!user)
     return (
       <div className="panel stack">
@@ -303,7 +108,10 @@ export function Details({ d, patch, city, open, user, login }) {
         />
       </div>
     );
-  const ready = d.items.filter((i) => i.prep);
+  const ready = d.items.filter((i) => i.prep.length);
+  const missing = missingEquipment(d.items, d);
+  const tools = [...new Set(d.items.flatMap((x) => x.utensils))];
+  const checks = scheduleChecks(d.items, d);
   return (
     <div className="stack">
       <div className="panel stack">
@@ -367,21 +175,47 @@ export function Details({ d, patch, city, open, user, login }) {
           </div>
         )}
         {ready.length > 0 && (
-          <div className="notice">
+          <div className="notice prepBox" id="prep">
             <strong>Advance preparation</strong>
-            <p>{ready.map((i) => i.name).join(', ')}</p>
-            <CheckRow checked={d.prepared} change={(prepared) => patch({ prepared })}>
-              The soaking, fermentation or marination is already done.
-            </CheckRow>
+            <p>
+              {d.when === 'Now'
+                ? 'For Now, confirm each item is ready or choose Later.'
+                : 'Please finish these steps before the cook arrives.'}
+            </p>
+            {ready.map((item) => (
+              <div key={item.id} className="prepItem">
+                <CheckRow
+                  checked={d.prepared.includes(item.id)}
+                  change={() => patch({ prepared: toggle(d.prepared, item.id) })}
+                >
+                  <b>{item.name} prep is done</b>
+                </CheckRow>
+                {item.prep.map((p) => (
+                  <p key={p.kind}>
+                    {timeLabel(p.minutes)} · {p.instructions}
+                  </p>
+                ))}
+              </div>
+            ))}
+            {d.when === 'Now' && checks.errors.length > 0 && (
+              <button className="link" onClick={() => patch({ when: 'Later' })}>
+                Choose Later instead
+              </button>
+            )}
           </div>
         )}
+        {d.when === 'Later' &&
+          d.date &&
+          d.time &&
+          [...checks.errors, ...checks.warnings].map((msg) => (
+            <div className="notice" role="status" key={msg}>
+              {msg}
+            </div>
+          ))}
       </div>
       <div className="panel stack">
         <h3>Kitchen equipment</h3>
-        <div className="row apart">
-          Working burners
-          <Counter min={0} value={d.burners} set={(burners) => patch({ burners })} />
-        </div>
+        <CookingZones d={d} patch={patch} />
         {Object.entries({ oven: 'Oven', cooker: 'Pressure cooker', mixer: 'Mixer' }).map(
           ([key, label]) => (
             <CheckRow key={key} checked={d[key]} change={(v) => patch({ [key]: v })}>
@@ -389,6 +223,20 @@ export function Details({ d, patch, city, open, user, login }) {
             </CheckRow>
           ),
         )}
+        {d.pack && <PackFit d={d} patch={patch} go={go} />}
+        {missing.length > 0 && (
+          <div className="notice" role="status">
+            <strong>Check your equipment</strong>
+            {missing.map((g) => (
+              <div key={g.name}>
+                Missing {g.name === 'burner' ? 'gas or induction zone' : g.name} for{' '}
+                {g.dishes.join(', ')}.
+              </div>
+            ))}
+            <p>Arrange these tools or edit the menu.</p>
+          </div>
+        )}
+        {tools.length > 0 && <p className="small">Also have these ready · {tools.join(', ')}</p>}
         <Field
           label="Allergies or dietary needs"
           value={d.allergies}
@@ -405,7 +253,7 @@ export function Details({ d, patch, city, open, user, login }) {
     </div>
   );
 }
-export function Review({ d, patch, city, go, open }) {
+export function Review({ d, patch, city, go, open, result, live }) {
   return (
     <div className="stack">
       <div className="notice">Screen preview only. No payment or real booking will be made.</div>
@@ -414,14 +262,30 @@ export function Review({ d, patch, city, go, open }) {
           <h3>
             {d.people} {d.people === 1 ? 'person' : 'people'} · {policy.tiers[d.tier].hours} hr
           </h3>
-          <h2>{rupees(policy.tiers[d.tier].rupees)}</h2>
+          <h2>{rupees(result.price.totalINR)}</h2>
         </div>
         <p>
           {d.cuisines.join(', ')} · {d.diet}
         </p>
+        <div className="row apart">
+          <span>
+            {result.counted} / {result.dishLimit} counted dishes
+          </span>
+          <b>~{result.minutes} min</b>
+        </div>
+        <div className="small muted">
+          {live ? 'Price checked by Kukkaro' : 'Offline estimate'} · Minimum visit{' '}
+          {result.minimum.hours} hr · Ingredients excluded
+        </div>
+        {result.pack && <Timing plan={result.plan} sequential={result.sequential} />}
+        {result.warnings.map((w) => (
+          <div key={w} className="notice">
+            {w}
+          </div>
+        ))}
       </section>
       {[
-        [d.occasion, d.items.map((i) => i.name).join(', '), 2],
+        [d.pack ? policy.delight.name : d.occasion, d.items.map((i) => i.name).join(', '), 2],
         [
           'Visit details',
           d.address +
@@ -436,11 +300,14 @@ export function Review({ d, patch, city, go, open }) {
         [
           'Kitchen notes',
           [
-            d.burners + (d.burners === 1 ? ' burner' : ' burners'),
+            kitchenLabel(d),
             d.oven && 'Oven',
             d.cooker && 'Pressure cooker',
             d.mixer && 'Mixer',
             d.spice + ' spice',
+            ...d.items
+              .filter((x) => d.prepared.includes(x.id))
+              .map((x) => x.name + ' prep confirmed'),
             d.allergies,
           ]
             .filter(Boolean)

@@ -29,14 +29,14 @@ test('initial rate cards and service constraints match the brief', () => {
   assert.equal(policy.offerSeconds, 60);
   assert.equal(policy.ingredientsIncluded, false);
 });
-test('all draft records validate against the same MongoDB schema without a server', async () => {
+test('all catalogue records validate against the same MongoDB schema without a server', async () => {
   assert.equal(occasions.length, 6);
-  assert.equal(catalogue.length, 86);
+  assert.equal(catalogue.length, 90);
   assert.equal(new Set(catalogue.map((x) => x.key)).size, catalogue.length);
   for (const row of catalogue) await new Dish(row).validate();
   assert.deepEqual(
     cuisines.map((c) => catalogue.filter((x) => x.cuisines.includes(c) && !x.common).length),
-    [19, 20, 15, 12, 14],
+    [23, 20, 15, 12, 14],
   );
   assert.equal(catalogue.filter((x) => x.common && x.cuisines.length === 5).length, 8);
 });
@@ -54,6 +54,7 @@ test('alternate names resolve to a single dish across cuisines', () => {
 test('draft recipe cannot be published with missing metadata', async () => {
   const dish = new Dish(catalogue.find((x) => x.key === 'idli'));
   dish.status = 'published';
+  dish.variants[0].ingredients = [];
   await assert.rejects(dish.validate(), /complete recipes/);
 });
 test('vegetarian kimchi requires the fish-free flag', async () => {

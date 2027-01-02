@@ -16,3 +16,8 @@ Commercial food photography with filmic warmth. Consistent visual weight. Absolu
 ## public/cook.webp
 
 Use case: illustration-story. Asset for an Indian everyday home cooking website. One original delightful minimalist editorial spot illustration in a wide landscape 3:2 composition isolated on transparent background. A joyful friendly Indian woman home cook in a coral vermilion apron and light ivory chef jacket, white chef toque, warm medium-brown skin and black hair pulled back, simple black line smiling eyes, gold earrings, looking down at a hot dark charcoal wok pan in her hand as she flips a few flying small pieces of yellow bell pepper, red tomato, green herbs with one or two stylized motion strokes. Waist-up bust. Include very few tiny four-point golden sparkles and leaves at the sides. No ground. A strong, playful and charming modern flat cartoon vector illustration with organic hand-inked dark brown outlines and a bit of textured grain. Restrained flat palette of saffron, warm orange-red, black, white and greens. Big simple forms, appealing silhouette, expressive action. Ideal for an app at small sizes. Keep entire silhouette including wok, hat and arms within artwork, compact, no background. No text, no badges, no tip bubbles, absolutely no letters. No extra tools, no extra arms.
+
+## public/delight.webp
+
+The built-in OpenAI image tool generated a single square two-row photographic atlas. The upper tile shows paneer curry. The lower tile shows chicken curry. Both have rice, roti and a cucumber, tomato and onion salad. The app uses the corresponding tile for each dietary preference. The food photographs are representative examples of each pack.
+

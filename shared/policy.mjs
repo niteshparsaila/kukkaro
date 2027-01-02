@@ -1,7 +1,48 @@
-// Single source of truth for initial tier/constraint data. Money is integer INR.
-// Phase 1 renders this configuration. The pricing/eligibility engine belongs to Phase 2.
+// Single source of truth for visit prices, counting rules and limits. Money is integer INR.
 export const policy = {
-  version: 1,
+  version: 3,
+  cooktop: { defaultGas: 2, defaultInduction: 0, displayThrough: 4 },
+  delight: {
+    id: 'delight',
+    name: 'Delight 1 hr pack',
+    cuisine: 'North Indian',
+    hours: 1,
+    mains: {
+      Veg: ['paneer-butter-masala.veg', 'kadai-paneer.veg', 'palak-paneer.veg', 'shahi-paneer.veg'],
+      'Non-veg': [
+        'chicken-sukha.nonveg',
+        'mutton-sukha.nonveg',
+        'mutton-curry.nonveg',
+        'chicken-curry.nonveg',
+      ],
+    },
+    sides: ['steamed-rice.veg', 'roti.veg', 'salad.veg'],
+    zones: 2,
+    work: { mainStart: 15, riceStart: 3, knead: 5, finish: 5 },
+  },
+  minPeople: 1,
+  dishGroups: {
+    rice: [
+      'Steamed Rice',
+      'Jeera Rice',
+      'Fried Rice',
+      'Kimchi Fried Rice',
+      'Schezwan Fried Rice',
+      'Sambar Rice',
+      'Curd Rice',
+      'Lemon Rice',
+      'Bisi Bele Bath',
+    ],
+    bread: ['Roti', 'Plain Paratha', 'Aloo Paratha', 'Garlic Naan', 'Malabar Parotta'],
+    salad: ['Salad'],
+    raita: ['Raita'],
+    chutney: ['Chutney'],
+    papad: ['Papad'],
+  },
+  groupCountsOnce: ['bread'],
+  batch: { includedPeople: 5, extraPeople: 3 },
+  menuSuggestions: { min: 2, max: 3 },
+  zoneOffset: '+05:30',
   currency: 'INR',
   timeZone: 'Asia/Kolkata',
   tiers: [
